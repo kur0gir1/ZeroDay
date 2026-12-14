@@ -4,6 +4,8 @@
 
 # ZeroDay Protocol - Game Design Document (GDD)
 
+[Local setup and leaderboard storage](zeroday/README.md)
+
 ## Overview
 ZeroDay Protocol is a cyberpunk-style quiz game that challenges players with confusing multiple-choice questions about IT and random things, but with a twist: the game actively messes with the player's experience by glitching the UI, screwing with timers, and scrambling answers.
 
@@ -19,7 +21,7 @@ You're not just answering questions — you're battling a hostile system that do
 ## Core Gameplay & Mechanics
 
 ### Question Categories:
-- **General** — 5 questions
+- **General** — 20 questions
 - **Easy** — 10 questions
 - **Moderate** — 5 questions
 - **Hard** — 3 questions

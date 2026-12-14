@@ -66,9 +66,9 @@
   {
     "id": 9,
     "category": "Easy",
-    "question": "Which keyword is used to declare a variable in JavaScript?",
-    "options": ["var", "int", "let", "All of the above"],
-    "answer": 3,
+    "question": "Which JavaScript keyword declares a reassignable block-scoped variable?",
+    "options": ["var", "int", "let", "const"],
+    "answer": 2,
     "points": 10
   },
   {
@@ -106,8 +106,8 @@
   {
     "id": 14,
     "category": "Easy",
-    "question": "Which of the following is a looping structure in JavaScript?",
-    "options": ["if", "while", "for", "both while and for"],
+    "question": "Which pair consists entirely of JavaScript loop statements?",
+    "options": ["if and switch", "while and if", "for and try", "while and for"],
     "answer": 3,
     "points": 10
   },

@@ -1,9 +1,11 @@
+import { names } from "../glitches";
+import { target } from "../data/questions";
 import React from "react";
 // eslint-disable-next-line no-unused-vars
 import { motion } from "framer-motion";
 import { usePlayer } from "../context/playerContext";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../supabaseClient";
+import { useScore } from "../useScore";
 
 export default function GameComplete() {
   const context = usePlayer();
@@ -17,29 +19,21 @@ export default function GameComplete() {
     totalTime,
   } = context || {};
   const { resetPlayer } = usePlayer();
-  const totalQuestions = allQuestions.length || 1;
+  const totalQuestions = allQuestions.length;
   // Glitches survived should be the number of unique glitch types encountered
   const uniqueGlitches = Array.from(new Set(glitchHistory.map((g) => g.name)));
   const glitchesSurvived = uniqueGlitches.length;
   // Remove progress bar and percent logic
   const milestones = [25, 50, 75, 100];
   // Calculate milestones based on correctAnswers
-  const progressPercent = (correctAnswers / totalQuestions) * 100;
+  const progressPercent = (correctAnswers / target) * 100;
   const reachedMilestones = milestones.filter((m) => progressPercent >= m);
   // Find the hardest question answered (from allQuestions, up to correctAnswers)
   const answeredQuestions = allQuestions.slice(0, correctAnswers);
   const hardest = answeredQuestions.find((q) => q.category === "Hard");
   const navigate = useNavigate();
 
-  async function saveScore() {
-    await supabase.from("leaderboard").insert([
-      {
-        player_name: playerName,
-        points,
-        total_time: totalTime,
-      },
-    ]);
-  }
+  const [status, retry] = useScore(context);
 
   return (
     <div className="min-h-screen bg-black text-lime-400 flex flex-col items-center justify-center font-reno">
@@ -108,23 +102,7 @@ export default function GameComplete() {
         <div className="mb-2">
           <div className="font-bold text-lime-400 mb-1">Glitches Survived</div>
           <div className="flex flex-wrap gap-2">
-            {[
-              "screenBlackout",
-              "glitchedAnswers",
-              "timerTampering",
-              "inputDelay",
-              "flickeringUI",
-              "questionSwap",
-              "answerShuffle",
-              "reverseControls",
-              "phantomClick",
-              "screenFlip",
-              "inputLock",
-              "fakeProgress",
-              "fontCorruption",
-              "colorInversion",
-              "answerDisappear",
-            ].map((glitch) => (
+            {names.map((glitch) => (
               <span
                 key={glitch}
                 className={`px-2 py-1 rounded text-xs font-monoska border ${
@@ -139,9 +117,10 @@ export default function GameComplete() {
           </div>
         </div>
         <div className="mt-6 text-center">
+          {status === "failed" && <button className="block underline mb-3" onClick={retry}>Save failed. Retry saving</button>}
           <button
-            onClick={async() => {
-              await saveScore();
+            disabled={status === "saving"}
+            onClick={() => {
               resetPlayer();
               navigate("/");
             }}

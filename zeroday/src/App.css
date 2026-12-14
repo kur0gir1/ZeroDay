@@ -5,3 +5,61 @@ html, body {
   width: 100%;
   background-color: black;
 }
+
+.signal-strip {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .45rem .8rem;
+  margin: .6rem auto;
+  width: min(100%, 48rem);
+  background: #080e07;
+  border: 1px solid #385421;
+  font: 600 .85rem/1.4 monospace;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.signal-strip button {
+  padding: .4rem .75rem;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  color: #adff54;
+}
+.signal-strip button:enabled { background: #adff54; color: #081000; cursor: pointer; }
+.signal-strip button:disabled { opacity: .65; }
+.signal-strip[data-phase="warning"] { color: #ffcb58; border-color: currentColor; }
+.signal-strip[data-phase="active"] { color: #ff907e; border-color: currentColor; }
+.signal-strip i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: currentColor;
+  transform-origin: left;
+  animation: drain linear forwards;
+}
+@keyframes drain { to { transform: scaleX(0); } }
+[data-effect="answerDisappear"] button { color: transparent; background: repeating-linear-gradient(135deg,#17230a 0 5px,#0a1203 5px 10px); }
+[data-effect="screenFlip"] { transform: scaleX(-1); }
+[data-effect="fontCorruption"] { letter-spacing: .15em; text-shadow: 2px 1px #af257d; font-style: italic; }
+[data-effect="colorInversion"] { background: black; filter: invert(1); }
+[data-decoy="true"] { outline: 2px dashed #ff795e; background: #491d16; color: #ffd5c8; }
+[data-effect="flickeringUI"] { text-shadow: -2px 0 #e03878, 2px 0 #007aaf; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-effect="flickeringUI"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(transparent 40%, #b0ff421c 50%, transparent 60%);
+    background-size: 100% 200%;
+    animation: interference 1.2s linear infinite;
+  }
+  @keyframes interference { to { background-position: 0 200%; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-strip i, [data-effect] *, .signal-header { animation: none !important; }
+}

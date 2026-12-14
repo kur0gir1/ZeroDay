@@ -130,8 +130,8 @@
   {
     "id": 17,
     "category": "General",
-    "question": "What color is the sun?",
-    "options": ["Yellow", "Red", "White", "Blue"],
+    "question": "What color does sunlight appear to human eyes from space?",
+    "options": ["White", "Red", "Yellow", "Blue"],
     "answer": 0,
     "points": 5
   },

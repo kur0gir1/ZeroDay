@@ -4,6 +4,7 @@ const PlayerContext = createContext();
 
 export function PlayerProvider({ children }) {
   const [playerName, setPlayerName] = useState("");
+  const [runId, setRunId] = useState(null);
   const [points, setPoints] = useState(0);
   const [health, setHealth] = useState(100);
   const [glitchHistory, setGlitchHistory] = useState([]);
@@ -12,6 +13,8 @@ export function PlayerProvider({ children }) {
   const [totalTime, setTotalTime] = useState(0);
 
   const resetPlayer = () => {
+    setRunId(null);
+    setTotalTime(0);
     setPlayerName("");
     setPoints(0);
     setHealth(100);
@@ -23,6 +26,7 @@ export function PlayerProvider({ children }) {
   return (
     <PlayerContext.Provider
       value={{
+        runId, setRunId,
         playerName,
         setPlayerName,
         points,

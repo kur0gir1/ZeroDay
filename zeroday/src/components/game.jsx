@@ -1,36 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-// eslint-disable-next-line no-unused-vars
-import { prism } from "react-syntax-highlighter/dist/esm/styles/prism";
+import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
+import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
 // eslint-disable-next-line no-unused-vars
 import { motion } from "framer-motion";
 import { usePlayer } from "../context/playerContext";
 import { useNavigate } from "react-router-dom";
-import {
-  GeneralQuestions,
-  EasyQuestions,
-  ModerateQuestions,
-  HardQuestions,
-} from "../data/questions";
+import { loadDeck, penaltyQuestion, target } from "../data/questions";
 
-// Define ALL_GLITCHES at the top
-const ALL_GLITCHES = [
-  "screenBlackout",
-  "glitchedAnswers",
-  "timerTampering",
-  "inputDelay",
-  "flickeringUI",
-  "questionSwap",
-  "answerShuffle",
-  "reverseControls",
-  "phantomClick",
-  "screenFlip",
-  "inputLock",
-  "fakeProgress",
-  "fontCorruption",
-  "colorInversion",
-  "answerDisappear",
-];
+SyntaxHighlighter.registerLanguage("javascript", javascript);
+
+import { useGlitches } from "../useGlitches";
+import { warning } from "../glitches";
 
 export default function Game() {
   const navigate = useNavigate();
@@ -48,108 +28,109 @@ export default function Game() {
     setAllQuestions,
     correctAnswers,
     setCorrectAnswers,
-    // totalTime,
+    setRunId,
+    setPlayerName,
     setTotalTime,
   } = context;
 
-  // Remove local state for points, health, glitchHistory, progressIndex, allQuestions
-  // Use only context state for these
   const [timeLeft, setTimeLeft] = useState(30);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState(null);
   const [hasTimedOut, setHasTimedOut] = useState(false);
   const [flashRed, setFlashRed] = useState(false);
-  const [isScreenBlackout, setIsScreenBlackout] = useState(false);
-  const [areAnswersGlitched, setAreAnswersGlitched] = useState(false);
-  const [isTimerTampered, setIsTimerTampered] = useState(false);
-  const [isInputDelayed, setIsInputDelayed] = useState(false);
-  const [areUIElementsFlickering, setAreUIElementsFlickering] = useState(false);
-  const [glitchQueue, setGlitchQueue] = useState([]);
-  const [isGlitchActive, setIsGlitchActive] = useState(false);
   const [displayText, setDisplayText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
-  const [isQuestionSwapped, setIsQuestionSwapped] = useState(false);
-  const [areControlsReversed, setAreControlsReversed] = useState(false);
-  const [isScreenFlipped, setIsScreenFlipped] = useState(false);
-  const [isInputLocked, setIsInputLocked] = useState(false);
-  const [isFakeProgress, setIsFakeProgress] = useState(false);
-  const [fakeProgress, setFakeProgress] = useState(0);
-  const [isFontCorrupted, setIsFontCorrupted] = useState(false);
-  const [isColorInverted, setIsColorInverted] = useState(false);
-  const [areAnswersHidden, setAreAnswersHidden] = useState(false);
-  const [blackoutDisplayText, setBlackoutDisplayText] = useState("");
-  const [isBlackoutTyping, setIsBlackoutTyping] = useState(false);
   const [showGlitchLog, setShowGlitchLog] = useState(false);
 
-  const timeRef = useRef(null);
   const questionRef = useRef(null);
+  const active = useRef(null);
+  const clock = useRef(null);
+  const [buffered, setBuffered] = useState(null);
+  const [ready, setReady] = useState(false);
+  const currentQuestion = ready ? allQuestions[currentQuestionIndex] : null;
 
-  useEffect(() =>{
-    const interval = setInterval(() =>
-      setTotalTime((t) => t + 1), 1000);
-      return () => clearInterval(interval);
-    }, [setTotalTime]);
+  const accepting = !hasTimedOut && selectedAnswer === null && buffered === null;
+  const { running, spent, canClear, clear } = useGlitches(
+    accepting ? currentQuestion : null, setGlitchHistory
+  );
+  const effect = running?.pending ? null : running?.name;
+  const seed = running?.seed ?? 0;
+  const isTimerTampered = effect === "timerTampering";
+  const areAnswersGlitched = effect === "glitchedAnswers";
+  const isFakeProgress = effect === "fakeProgress";
+  const areUIElementsFlickering = effect === "flickeringUI";
+  const blocked = ["screenBlackout", "questionSwap", "inputLock", "answerDisappear"].includes(effect);
+  const options = currentQuestion?.options ?? [];
+  const offset = 1 + seed % 3;
+  const order = effect === "answerShuffle"
+    ? [...options.slice(offset), ...options.slice(0, offset)]
+    : effect === "reverseControls" ? [...options].reverse() : options;
 
-  // On mount, initialize questions and context state
   useEffect(() => {
-    const generalQuestions = new GeneralQuestions()
-      .getAllQuestions({ shuffle: true })
-      .slice(0, 20);
-    // const easyQuestionsSet = new EasyQuestions()
-    //   .getAllQuestions({ shuffle: true })
-    //   .slice(0, 10);
-    // const moderateQuestionsSet = new ModerateQuestions()
-    //   .getAllQuestions({ shuffle: true })
-    //   .slice(0, 5);
-    // const hardQuestionsSet = new HardQuestions()
-    //   .getAllQuestions({ shuffle: true })
-    //   .slice(0, 3);
-    const questions = [
-      ...generalQuestions,
-      // ...easyQuestionsSet,
-      // ...moderateQuestionsSet,
-      // ...hardQuestionsSet,
-    ];
-    setAllQuestions(questions);
+    const controller = new AbortController();
+    setRunId(crypto.randomUUID());
+    setPlayerName(playerName);
     setPoints(0);
     setHealth(100);
     setGlitchHistory([]);
     setCorrectAnswers(0);
-    // eslint-disable-next-line
-  }, []);
+    setTotalTime(0);
+    loadDeck(questions => {
+      setAllQuestions(questions);
+      setReady(true);
+    }, tech => {
+      // Only replace the untouched technical rounds.
+      setAllQuestions(deck => [...deck.slice(0, 20), ...tech, ...deck.slice(target)]);
+    }, controller.signal);
+    return () => controller.abort();
+  }, [playerName, setPlayerName, setRunId, setPoints, setHealth, setGlitchHistory,
+      setCorrectAnswers, setTotalTime, setAllQuestions]);
 
-  const currentQuestion = allQuestions[currentQuestionIndex];
+  useEffect(() => {
+    if (!ready) return;
+    const start = Date.now();
+    clock.current = setInterval(() => setTotalTime(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(clock.current);
+  }, [ready, setTotalTime]);
 
   useEffect(() => {
     if (!currentQuestion) return;
+    active.current = currentQuestion;
     questionRef.current?.focus();
-    clearInterval(timeRef.current);
     setTimeLeft(30);
-    timeRef.current = setInterval(() => {
-      setTimeLeft((prev) => Math.max(0, prev - 1));
+    return () => { active.current = null; };
+  }, [currentQuestion]);
+
+  useEffect(() => {
+    if (!currentQuestion || !accepting || blocked) return;
+    const timer = setInterval(() => {
+      const step = isTimerTampered ? 2 : 1;
+      setTimeLeft(prev => Math.max(0, prev - step));
     }, 1000);
-  }, [currentQuestionIndex, currentQuestion]);
+    return () => clearInterval(timer);
+  }, [currentQuestion, accepting, blocked, isTimerTampered]);
 
   useEffect(() => {
     if (timeLeft === 0 && !hasTimedOut) {
       setHasTimedOut(true);
-      handleWrongAnswer(true);
+      finishAnswer(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, hasTimedOut]);
 
   useEffect(() => {
-    if (health === 0) {
+    if (ready && health === 0) {
+      clearInterval(clock.current);
       navigate("/gameOver");
     }
-  }, [health, navigate]);
+  }, [ready, health, navigate]);
 
   // --- MILESTONES ---
   const milestones = [25, 50, 75, 100];
-  const progressPercent = (correctAnswers / allQuestions.length) * 100;
+  const progressPercent = (correctAnswers / target) * 100;
   const reachedMilestone = milestones.find(
-    (m) => Math.round(progressPercent) === m
+    (m) => progressPercent >= m && progressPercent - 100 / target < m
   );
   const [milestoneMsg, setMilestoneMsg] = useState("");
   useEffect(() => {
@@ -159,441 +140,71 @@ export default function Game() {
     }
   }, [reachedMilestone]);
 
-  const goToNextQuestion = () => {
-    setSelectedAnswer(null);
-    setIsAnswerCorrect(null);
-    setTimeLeft(30);
-    setHasTimedOut(false);
-    if (currentQuestionIndex < allQuestions.length - 1) {
-      setCurrentQuestionIndex((prev) => prev + 1);
+  const finishAnswer = (correct) => {
+    if (active.current !== currentQuestion) return;
+    active.current = null;
+    if (correct) {
+      setPoints(prev => prev + currentQuestion.points);
+      setCorrectAnswers(prev => prev + 1);
     } else {
-      navigate("/gameComplete");
+      setHealth(prev => Math.max(0, prev - 20));
+      if (health <= 20) return;
+      setFlashRed(true);
+      setTimeout(() => setFlashRed(false), 500);
+      const extra = penaltyQuestion(allQuestions);
+      if (extra) setAllQuestions(prev => [...prev, extra]);
     }
   };
 
   const handleAnswerSelection = (answer) => {
+    if (active.current !== currentQuestion) return;
+    const correct = answer === currentQuestion.correct;
     setSelectedAnswer(answer);
-    if (answer === currentQuestion.options[currentQuestion.answer]) {
-      setIsAnswerCorrect(true);
-      setPoints((prev) => {
-        const newPoints = prev + (currentQuestion.points || 1);
-        context.setPoints(newPoints);
-        return newPoints;
-      });
-      setCorrectAnswers((prev) => {
-        const newCorrect = prev + 1;
-        context.setCorrectAnswers(newCorrect);
-        return newCorrect;
-      });
-      setTimeout(() => goToNextQuestion(), 1000);
-    } else {
-      setIsAnswerCorrect(false);
-      handleWrongAnswer();
-    }
-  };
-
-  const handleWrongAnswer = () => {
-    // Only deduct health if not already at 0
-    if (health > 0) {
-      // Use only context.setHealth, not setHealth, to avoid double state updates
-      const newHealth = Math.max(0, health - 20);
-      setHealth(newHealth);
-    }
-    setFlashRed(true);
-    setTimeout(() => setFlashRed(false), 500);
-    // Add a hard question dynamically when the player gets a question wrong
-    const hardQuestions = new HardQuestions().getAllQuestions({ shuffle: true });
-    const newHardQuestion = hardQuestions.find(
-      (q) => !allQuestions.some((existing) => existing.id === q.id)
-    );
-    if (newHardQuestion) {
-      setAllQuestions((prev) => {
-        const updated = [...prev, newHardQuestion];
-        setAllQuestions(updated); // context setter only
-        return updated;
-      });
-    }
-    setTimeout(() => goToNextQuestion(false), 1000);
-  };
-
-  // --- GLITCH QUEUE SYSTEM ---
-  const queueGlitches = (glitches) => {
-    setGlitchQueue((prev) => [...prev, ...glitches]);
+    setIsAnswerCorrect(correct);
+    finishAnswer(correct);
   };
 
   useEffect(() => {
-    if (!isGlitchActive && glitchQueue.length > 0) {
-      setIsGlitchActive(true);
-      const glitch = glitchQueue[0];
-      let duration = 0;
-      setGlitchHistory((prev) => {
-        const updated = [
-          { name: glitch, time: new Date().toLocaleTimeString() },
-          ...prev.slice(0, 4),
-        ];
-        context.setGlitchHistory(updated);
-        return updated;
-      });
-      switch (glitch) {
-        case "screenBlackout":
-          duration = applyScreenBlackout();
-          break;
-        case "glitchedAnswers":
-          duration = applyGlitchedAnswers();
-          break;
-        case "timerTampering":
-          duration = applyTimerTampering();
-          break;
-        case "inputDelay":
-          duration = applyInputDelay();
-          break;
-        case "flickeringUI":
-          duration = applyFlickeringUI();
-          break;
-        case "questionSwap":
-          duration = applyQuestionSwap();
-          break;
-        case "answerShuffle":
-          duration = applyAnswerShuffle();
-          break;
-        case "reverseControls":
-          duration = applyReverseControls();
-          break;
-        case "phantomClick":
-          duration = applyPhantomClick();
-          break;
-        case "screenFlip":
-          duration = applyScreenFlip();
-          break;
-        case "inputLock":
-          duration = applyInputLock();
-          break;
-        case "fakeProgress":
-          duration = applyFakeProgress();
-          break;
-        case "fontCorruption":
-          duration = applyFontCorruption();
-          break;
-        case "colorInversion":
-          duration = applyColorInversion();
-          break;
-        case "answerDisappear":
-          duration = applyAnswerDisappear();
-          break;
-        default:
-          duration = 0;
+    if ((!hasTimedOut && selectedAnswer === null) || !health) return;
+    const timer = setTimeout(() => {
+      if (currentQuestionIndex + 1 >= allQuestions.length) {
+        clearInterval(clock.current);
+        navigate("/gameComplete");
+        return;
       }
-      setTimeout(() => {
-        setGlitchQueue((prev) => prev.slice(1));
-        setIsGlitchActive(false);
-      }, duration);
-    }
-    // Intentionally not including glitch effect functions in deps to avoid infinite loops
-    // eslint-disable-next-line
-  }, [glitchQueue, isGlitchActive]);
+      setBuffered(null);
+      setSelectedAnswer(null);
+      setIsAnswerCorrect(null);
+      setTimeLeft(30);
+      setHasTimedOut(false);
+      setCurrentQuestionIndex(prev => prev + 1);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [hasTimedOut, selectedAnswer, health, currentQuestionIndex, allQuestions.length, navigate]);
 
-  // --- GLITCH EFFECTS SYSTEM ---
-
-  const getGlitchChance = (difficulty) => {
-    switch (difficulty) {
-      case "General":
-        return 30;
-      case "Easy":
-        return 40;
-      case "Moderate":
-        return 60;
-      case "Hard":
-        return 80;
-      default:
-        return 0;
-    }
-  };
-  const pickGlitches = (glitchList = ALL_GLITCHES) => {
-    const shuffled = [...glitchList].sort(() => 0.5 - Math.random());
-    return shuffled.slice(0, Math.random() < 0.5 ? 1 : 2);
-  };
-
-  // --- GLITCH RANDOMIZER SYSTEM ---
   useEffect(() => {
-    if (!currentQuestion) return;
-    let glitchTimeout;
-    let randomGlitchInterval;
-    let isUnmounted = false;
+    if (buffered === null) return;
+    const timer = setTimeout(() => handleAnswerSelection(buffered), 400);
+    return () => clearTimeout(timer);
+    // Resolve only the first buffered click for this question.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buffered, currentQuestion]);
 
-    // Start first glitch 5s after question loads
-    glitchTimeout = setTimeout(() => {
-      if (isUnmounted) return;
-      const chance = getGlitchChance(currentQuestion.category);
-      if (Math.random() * 100 < chance) {
-        const glitches = pickGlitches([
-          "screenBlackout",
-          "glitchedAnswers",
-          "timerTampering",
-          "inputDelay",
-          "flickeringUI",
-          "questionSwap",
-          "answerShuffle",
-          "reverseControls",
-          "phantomClick",
-          "screenFlip",
-          "inputLock",
-          "fakeProgress",
-          "fontCorruption",
-          "colorInversion",
-          "answerDisappear",
-        ]);
-        queueGlitches(glitches);
-      }
-      // After first, start random interval glitches
-      const scheduleNextGlitch = () => {
-        if (isUnmounted) return;
-        const nextDelay = 3000 + Math.random() * 3000; // 3-6s
-        randomGlitchInterval = setTimeout(() => {
-          if (isUnmounted) return;
-          const chance = getGlitchChance(currentQuestion.category);
-          if (Math.random() * 100 < chance) {
-            const glitches = pickGlitches([
-              "screenBlackout",
-              "glitchedAnswers",
-              "timerTampering",
-              "inputDelay",
-              "flickeringUI",
-              "questionSwap",
-              "answerShuffle",
-              "reverseControls",
-              "phantomClick",
-              "screenFlip",
-              "inputLock",
-              "fakeProgress",
-              "fontCorruption",
-              "colorInversion",
-              "answerDisappear",
-            ]);
-            queueGlitches(glitches);
-          }
-          scheduleNextGlitch();
-        }, nextDelay);
-      };
-      scheduleNextGlitch();
-    }, 3000);
-
-    return () => {
-      isUnmounted = true;
-      clearTimeout(glitchTimeout);
-      clearTimeout(randomGlitchInterval);
-    };
-  }, [currentQuestionIndex, currentQuestion]);
-
-  // --- GLITCH EFFECTS IMPLEMENTATION ---
-
-  const applyScreenBlackout = () => {
-    const message = getRandomBlackoutMessage();
-    setIsScreenBlackout(true);
-    setBlackoutDisplayText("");
-    setIsBlackoutTyping(true);
-    let index = 0;
-    const typingInterval = setInterval(() => {
-      if (index <= message.length) {
-        setBlackoutDisplayText(message.slice(0, index));
-        index++;
-      } else {
-        clearInterval(typingInterval);
-        setIsBlackoutTyping(false);
-      }
-    }, 20);
-    // 10s blackout, but randomize between 7-13s for aggravation
-    const duration = 7000 + Math.floor(Math.random() * 6000);
-    setTimeout(() => {
-      setIsScreenBlackout(false);
-      setBlackoutDisplayText("");
-      setIsBlackoutTyping(false);
-      clearInterval(typingInterval);
-    }, duration);
-    return duration;
-  };
-
-  const applyGlitchedAnswers = () => {
-    setAreAnswersGlitched(true);
-    const duration = 7000 + Math.floor(Math.random() * 4000);
-    setTimeout(() => setAreAnswersGlitched(false), duration);
-    return duration;
-  };
-
-  const applyTimerTampering = () => {
-    setIsTimerTampered(true);
-    clearInterval(timeRef.current);
-    const tamperInterval = setInterval(() => {
-      setTimeLeft((prev) => {
-        const dec = Math.random() < 0.4 ? Math.floor(Math.random() * 3 + 1) : 1;
-        return Math.max(0, prev - dec);
-      });
-    }, 1000);
-    timeRef.current = tamperInterval;
-    const duration = 8000 + Math.floor(Math.random() * 4000);
-    setTimeout(() => {
-      clearInterval(tamperInterval);
-      setIsTimerTampered(false);
-      if (timeLeft > 0) {
-        timeRef.current = setInterval(() => {
-          setTimeLeft((prev) => Math.max(0, prev - 1));
-        }, 1000);
-      }
-    }, duration);
-    return duration;
-  };
-
-  const applyInputDelay = () => {
-    setIsInputDelayed(true);
-    const duration = 10000 + Math.floor(Math.random() * 4000);
-    setTimeout(() => setIsInputDelayed(false), duration);
-    return duration;
-  };
-
-  const applyFlickeringUI = () => {
-    setAreUIElementsFlickering(true);
-    const flickerInterval = setInterval(() => {
-      setAreUIElementsFlickering((prev) => !prev);
-    }, 200);
-    const duration = 6000 + Math.floor(Math.random() * 4000);
-    setTimeout(() => {
-      clearInterval(flickerInterval);
-      setAreUIElementsFlickering(false);
-    }, duration);
-    return duration;
-  };
-
-  const applyQuestionSwap = () => {
-    // Swap to a random question for 4 seconds, then swap back
-    setIsQuestionSwapped(true);
-    const otherQuestions = allQuestions.filter(
-      (q, i) => i !== currentQuestionIndex
-    );
-    const randomQ =
-      otherQuestions[Math.floor(Math.random() * otherQuestions.length)];
-    const originalQuestion = currentQuestion;
-    setDisplayText(randomQ.question);
-    setTimeout(() => {
-      setIsQuestionSwapped(false);
-      setDisplayText(originalQuestion.question);
-    }, 4000);
-    return 4000;
-  };
-
-  const applyAnswerShuffle = () => {
-    let shuffleCount = 0;
-    const shuffleInterval = setInterval(() => {
-      // Shuffle the options in place
-      currentQuestion.options.sort(() => 0.5 - Math.random());
-      shuffleCount++;
-      if (shuffleCount > 4) {
-        clearInterval(shuffleInterval);
-      }
-    }, 1000);
-    return 5000;
-  };
-
-  const applyReverseControls = () => {
-    setAreControlsReversed(true);
-    const duration = 6000;
-    setTimeout(() => setAreControlsReversed(false), duration);
-    return duration;
-  };
-
-  const applyPhantomClick = () => {
-    // Randomly select an answer after a short delay
-    const delay = 1000 + Math.random() * 2000;
-    setTimeout(() => {
-      if (!selectedAnswer && !isScreenBlackout && !isInputLocked) {
-        const options = areControlsReversed
-          ? [...currentQuestion.options].reverse()
-          : currentQuestion.options;
-        const randomOption =
-          options[Math.floor(Math.random() * options.length)];
-        handleAnswerSelection(randomOption);
-      }
-    }, delay);
-    return delay + 500;
-  };
-
-  const applyScreenFlip = () => {
-    setIsScreenFlipped(true);
-    const duration = 5000;
-    setTimeout(() => setIsScreenFlipped(false), duration);
-    return duration;
-  };
-
-  const applyInputLock = () => {
-    setIsInputLocked(true);
-    const duration = 4000 + Math.floor(Math.random() * 2000);
-    setTimeout(() => setIsInputLocked(false), duration);
-    return duration;
-  };
-
-  const applyFakeProgress = () => {
-    setIsFakeProgress(true);
-    let fake = 0;
-    const fakeInterval = setInterval(() => {
-      fake = Math.floor(Math.random() * 100);
-      setFakeProgress(fake);
-    }, 400);
-    const duration = 4000 + Math.floor(Math.random() * 2000);
-    setTimeout(() => {
-      clearInterval(fakeInterval);
-      setIsFakeProgress(false);
-    }, duration);
-    return duration;
-  };
-
-  const applyFontCorruption = () => {
-    setIsFontCorrupted(true);
-    const duration = 5000;
-    setTimeout(() => setIsFontCorrupted(false), duration);
-    return duration;
-  };
-
-  const applyColorInversion = () => {
-    setIsColorInverted(true);
-    const duration = 4000;
-    setTimeout(() => setIsColorInverted(false), duration);
-    return duration;
-  };
-
-  const applyAnswerDisappear = () => {
-    setAreAnswersHidden(true);
-    const duration = 3000;
-    setTimeout(() => setAreAnswersHidden(false), duration);
-    return duration;
-  };
-
-  const scrambleText = (text) => {
-    if (!areAnswersGlitched || !text) return text;
-    const glitchChars = "!@#$%^&*<>{}[]\\|";
-    return text
-      .split("")
-      .map((c) =>
-        c === " " || /[.,?]/.test(c)
-          ? c
-          : Math.random() < 0.3
-          ? glitchChars[Math.floor(Math.random() * glitchChars.length)]
-          : c
-      )
-      .join("");
-  };
-
-  const handleDelayedClick = (callback, option) => {
-    if (!callback || selectedAnswer !== null) return;
-    if (isInputDelayed) {
-      setTimeout(() => callback(option), Math.random() * 300 + 100);
-    } else {
-      callback(option);
-    }
-  };
+  function scrambleText(text) {
+    return Array.from(text, (char, i) =>
+      (i + seed) % 5 === 0 && /[a-z]/i.test(char) ? "#" : char
+    ).join("");
+  }
 
   useEffect(() => {
     if (!currentQuestion) return;
     setDisplayText("");
     setIsTyping(true);
     const text = currentQuestion.question;
+    if (text.includes("```js")) {
+      setIsTyping(false);
+      return;
+    }
     let index = 0;
     let typingInterval = setInterval(() => {
       if (index <= text.length) {
@@ -607,27 +218,6 @@ export default function Game() {
     return () => clearInterval(typingInterval);
   }, [currentQuestion]);
 
-  function getRandomBlackoutMessage() {
-    const messages = [
-      "SIGNAL LOST...",
-      "CONNECTION INTERRUPTED",
-      "SYSTEM FAILURE",
-      "NO INPUT DETECTED",
-      "RECONNECTING...",
-      "CRITICAL ERROR",
-      "NETWORK JAMMED",
-      "TERMINAL UNRESPONSIVE",
-      "BLACKOUT IN PROGRESS",
-      "PLEASE WAIT...",
-      "HAHAHAHAHAHAHAHAHHAHAHAHHAHAHAHAHAHAHAHAHAHAHAHA",
-      "SYSTEM MALFUNCTION",
-      "ERROR 404: QUESTION NOT FOUND",
-      "HACKER IN DISTRESS",
-      "TERMINAL IS BLACKED OUT",
-    ];
-    return messages[Math.floor(Math.random() * messages.length)];
-  }
-
   if (!currentQuestion) {
     return (
       <div className="text-center text-lime-400">Loading questions...</div>
@@ -640,41 +230,8 @@ export default function Game() {
       <div
         className={`min-h-screen bg-black text-lime-400 flex flex-col px-4 font-reno ${
           flashRed ? "bg-red-900" : ""
-        } ${isScreenBlackout ? "relative" : ""} ${
-          isScreenFlipped ? "glitch-flip" : ""
-        } ${isFontCorrupted ? "glitch-font" : ""} ${
-          isColorInverted ? "glitch-invert" : ""
         }`}
-        style={
-          isInputLocked ? { pointerEvents: "none", filter: "grayscale(1)" } : {}
-        }
       >
-        {/* Blackout Overlay with typewriter effect */}
-        {isScreenBlackout && (
-          <div className="fixed inset-0 bg-black z-[9999] flex items-center justify-center pointer-events-auto">
-            <h2 className="text-lime-400 font-monoska text-2xl">
-              <span
-                className="whitespace-pre overflow-hidden border-r-4 border-lime-400"
-                style={{ display: "inline-block", maxWidth: "100%" }}
-              >
-                {blackoutDisplayText}
-                {isBlackoutTyping && (
-                  <span className="border-r-4 border-lime-400 animate-cursor ml-1">
-                    &nbsp;
-                  </span>
-                )}
-              </span>
-            </h2>
-          </div>
-        )}
-        {/* Input Lock Overlay */}
-        {isInputLocked && (
-          <div className="fixed inset-0 bg-black bg-opacity-80 z-[99999] flex items-center justify-center">
-            <h2 className="text-4xl text-red-500 font-monoska animate-pulse">
-              SYSTEM LOCKED
-            </h2>
-          </div>
-        )}
         {/* Progress Bar with Milestones */}
         <div className="w-full bg-black h-7 mt-2 border border-lime-400 relative">
           <div
@@ -683,7 +240,7 @@ export default function Game() {
             }`}
             style={{
               width: isFakeProgress
-                ? `${fakeProgress}%`
+                ? `${(seed + 43) % 100}%`
                 : `${progressPercent}%`,
             }}
           />
@@ -709,17 +266,12 @@ export default function Game() {
 
         {/* Glitching header with timer and circular timer side by side */}
         <div
-          className={`flex justify-between items-center p-4 border-b-2 border-lime-400 ${
+          className={`signal-header flex flex-wrap gap-2 justify-between items-center p-4 border-b-2 border-lime-400 ${
             areUIElementsFlickering ? "animate-pulse" : ""
           }`}
         >
           <div
             className="text-2xl font-monoska"
-            animate={areUIElementsFlickering ? { x: [-2, 2, -2, 0] } : {}}
-            transition={{
-              duration: 0.3,
-              repeat: areUIElementsFlickering ? Infinity : 0,
-            }}
           >
             <span className="text-xl mr-2">HACKER:</span>
             <span className="text-lime-300 font-monoska">{playerName}</span>
@@ -756,11 +308,6 @@ export default function Game() {
             {/* Text Timer */}
             <div
               className="text-3xl font-reno"
-              animate={areUIElementsFlickering ? { x: [-2, 2, -2, 0] } : {}}
-              transition={{
-                duration: 0.3,
-                repeat: areUIElementsFlickering ? Infinity : 0,
-              }}
             >
               <span className="text-xl mr-2">TIME:</span>
               <span
@@ -776,11 +323,6 @@ export default function Game() {
           </div>
           <div
             className="text-3xl font-reno"
-            animate={isGlitchActive ? { x: [-2, 2, -2, 0] } : {}}
-            transition={{
-              duration: 0.3,
-              repeat: isGlitchActive ? Infinity : 0,
-            }}
           >
             <span className="text-xl mr-2">POINTS:</span>
             <span className="text-lime-300">{points}</span>
@@ -797,21 +339,31 @@ export default function Game() {
           </div>
         </div>
         <div className="text-right text-sm text-lime-300 mt-1">
-          Breaching Progress: {Math.round((correctAnswers / allQuestions.length) * 100)}%
+          Breaching Progress: {Math.round(progressPercent)}%
         </div>
-        {/* Centered Question Box */}
+        <div className="signal-strip" data-phase={running ? running.pending ? "warning" : "active" : "idle"}>
+          <span role="status">
+            {buffered !== null ? "Sending answer..." : running
+              ? (running.pending ? "Incoming / " : "Glitch / ") + running.label + (blocked ? " · Timer paused" : "")
+              : spent ? "Signal restored · Patch used" : "Signal stable"}
+          </span>
+          <button type="button" disabled={!canClear} onClick={clear}>
+            {spent ? "Patch spent" : "Patch [X]"}
+          </button>
+          {running && <i key={running.name + running.pending} style={{ animationDuration: (running.pending ? warning : running.duration) + "ms" }} />}
+        </div>
         <div
           className="flex-grow flex items-center justify-center focus:outline-none"
           ref={questionRef}
           tabIndex={-1}
         >
-          <div className="p-6 border-2 border-lime-400 min-w-[60vw] max-w-[90vw]">
-            {/* Question Swap Glitch */}
-            {isQuestionSwapped ? (
-              <h2 className="text-2xl font-monoska text-red-400 mb-4">
-                {currentQuestion?.question || "???"}
-              </h2>
-            ) : null}
+          <div className="relative p-6 border-2 border-lime-400 min-w-[60vw] max-w-[90vw]" data-effect={effect}>
+            {blocked && effect !== "answerDisappear" && (
+              <div className="absolute inset-0 z-20 grid place-content-center bg-black/95 text-center p-6">
+                <strong className="text-amber-300 tracking-widest">{running.label.toUpperCase()}</strong>
+                {effect === "questionSwap" && <p className="mt-4">{allQuestions[(currentQuestionIndex + 1) % 20].question}</p>}
+              </div>
+            )}
             <h4 className="text-xl mb-4 font-monoska text-lime-300 uppercase relative group overflow-hidden">
               {currentQuestion.category}
               <span className="absolute top-0 left-0 w-full h-full text-lime-500 blur-sm opacity-0 group-hover:opacity-80 group-hover:animate-glitchTransform">
@@ -868,9 +420,10 @@ export default function Game() {
                 >
                   {currentQuestion.question
                     .split("```js")[1]
-                    .split("``` ")[0]
+                    .split("```")[0]
                     .trim()}
                 </SyntaxHighlighter>
+                <p>{currentQuestion.question.split("```")[2]?.trim()}</p>
               </div>
             ) : (
               <div className="mb-6">
@@ -886,13 +439,10 @@ export default function Game() {
             )}
             {/* Answer Options */}
             <div className="grid grid-cols-1 gap-4 mt-6">
-              {!areAnswersHidden &&
-                (areControlsReversed
-                  ? [...currentQuestion.options].reverse()
-                  : currentQuestion.options
-                ).map((option, index) => (
+              {order.map((option, index) => (
                   <motion.button
-                    key={index}
+                    key={option}
+                    data-decoy={effect === "phantomClick" && index === seed % 4}
                     className={`p-4 border border-lime-400 text-left hover:bg-lime-900 hover:text-black transition-colors font-reno ${
                       selectedAnswer === option
                         ? isAnswerCorrect
@@ -902,30 +452,9 @@ export default function Game() {
                     } ${
                       areUIElementsFlickering ? "animate-glitchTransform" : ""
                     }`}
-                    whileHover={{
-                      scale: areUIElementsFlickering
-                        ? Math.random() > 0.5
-                          ? 1.02
-                          : 0.98
-                        : 1.01,
-                    }}
-                    onClick={() =>
-                      handleDelayedClick(handleAnswerSelection, option)
-                    }
-                    disabled={
-                      selectedAnswer !== null ||
-                      isScreenBlackout ||
-                      isInputLocked
-                    }
-                    style={
-                      areUIElementsFlickering
-                        ? {
-                            transform: `translate(${Math.random() * 4 - 2}px, ${
-                              Math.random() * 4 - 2
-                            }px)`,
-                          }
-                        : {}
-                    }
+                    whileHover={{ scale: 1.01 }}
+                    onClick={() => effect === "inputDelay" ? setBuffered(option) : handleAnswerSelection(option)}
+                    disabled={!accepting || blocked}
                   >
                     {areAnswersGlitched ? scrambleText(option) : option}
                   </motion.button>
@@ -949,7 +478,7 @@ export default function Game() {
               {glitchHistory.length === 0 && (
                 <div className="text-gray-500">No glitches yet.</div>
               )}
-              {glitchHistory.map((g, i) => (
+              {glitchHistory.slice(0, 5).map((g, i) => (
                 <div key={i} className="mb-1">
                   [{g.time}] {g.name.replace(/([A-Z])/g, " $1").toUpperCase()}
                 </div>
@@ -957,24 +486,6 @@ export default function Game() {
             </div>
           )}
         </div>
-        {/* Visual feedback for disabled inputs (blur/lock) */}
-        {isInputLocked && (
-          <div className="fixed inset-0 z-[99998] bg-black bg-opacity-30 flex items-center justify-center pointer-events-none">
-            <span className="text-6xl text-lime-400 font-monoska">
-              <svg
-                width="48"
-                height="48"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <rect x="5" y="11" width="14" height="8" rx="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-            </span>
-          </div>
-        )}
       </div>
     </>
   );

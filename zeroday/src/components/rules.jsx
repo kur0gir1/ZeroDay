@@ -1,6 +1,9 @@
+import { useEffect } from "react";
+import { preloadGeneral } from "../data/questions";
 import { useNavigate } from "react-router-dom";
 
 export default function Rules() {
+  useEffect(() => { preloadGeneral(); }, []);
   const navigate = useNavigate();
   return (
     <>
@@ -26,8 +29,7 @@ export default function Rules() {
           <section className="mb-6">
             <h2 className="text-2xl font-monoska underline">Objective</h2>
             <p className="mt-2">
-              Complete as many challenges as possible under time pressure. Every
-              correct answer increases you breaching progress. Every mistake? Critical delay.
+              Clear 20 General, 10 Easy, 5 Moderate and 3 Hard challenges. Each tier pays 5, 10, 20 or 30 points per correct answer, respectively.
             </p>
           </section>
 
@@ -37,7 +39,7 @@ export default function Rules() {
             <ul className="list-disc list-inside mt-2 space-y-1">
               <li>You have a limited time per question (30 seconds).</li>
               <li>No going back once you answer. Think fast.</li>
-              <li>Scores are final unless the system crashes (HAHAHAHAHAHAHAHA).</li>
+              <li>A wrong answer or timeout costs 20 health and adds a Hard challenge.</li>
             </ul>
           </section>
 
@@ -47,13 +49,13 @@ export default function Rules() {
               Winning Conditions
             </h2>
             <ul className="list-disc list-inside mt-2 space-y-1">
-              <li>Get the breaching progress to 100%</li>
-              <li>The ZeroDay Protocol will stop you. You are not meant to win.</li>
-              <li>Finish without a mistake? daw indi amo haw.</li>
+              <li>Finish the queue before your health hits zero.</li>
+              <li>Watch for warnings. Press X or tap Patch to clear one active glitch per question. The countdown pauses while answers are locked.</li>
+              <li>Highest score wins. Faster runs break ties.</li>
             </ul>
           </section>
 
-          {/* Proceed Button */}
+          <p className="mt-6 text-sm">Questions adapted from <a className="underline" href="https://opentdb.com/">Open Trivia DB</a> (<a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) and the ZeroDay bank.</p>
           <div className="mt-10 text-center">
             <button
               onClick={() => navigate("/start")}

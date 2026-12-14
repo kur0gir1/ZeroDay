@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../supabaseClient";
+
 
 const rankIcons = ["🥇", "🥈", "🥉"];
 
@@ -9,19 +9,18 @@ export default function Leaderboards() {
   const [scores, setScores] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    async function fetchScores() {
-      const { data, error } = await supabase
-        .from("leaderboard")
-        .select("player_name, points, total_time")
-        .order("points", { ascending: false })
-        .order("total_time", { ascending: true })
-        .limit(10);
-
-      if (!error) setScores(data || []);
-      setLoading(false);
-    }
-    fetchScores();
+    const controller = new AbortController();
+    fetch("/api/leaderboard", { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(setScores)
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, []);
 
   return (
@@ -50,7 +49,7 @@ export default function Leaderboards() {
             </div>
             {scores.length === 0 ? (
               <div className="text-center py-8 text-lime-700 font-monoska">
-                No scores yet.
+                {failed ? "Could not load local scores." : "No scores yet."}
               </div>
             ) : (
               scores.map((row, i) => (

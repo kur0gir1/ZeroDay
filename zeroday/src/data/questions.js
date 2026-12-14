@@ -1,82 +1,94 @@
-import generalQuestions from "./general.json";
-import easyQuestions from "./easy.json";
-import moderateQuestions from "./moderate.json";
-import hardQuestions from "./hard.json";
+import general from "./general.json" with { type: "json" };
+import easy from "./easy.json" with { type: "json" };
+import moderate from "./moderate.json" with { type: "json" };
+import hard from "./hard.json" with { type: "json" };
 
-class QuestionSet {
-  constructor(rawQuestions, category = "General") {
-    this.category = category;
-    this.questions = this._prepareQuestions(rawQuestions);
+export function shuffle(values) {
+  const copy = [...values];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
+  return copy;
+}
 
-  _prepareQuestions(questions) {
-    const defaultPoints = {
-      General: 5,
-      Easy: 10,
-      Moderate: 20,
-      Hard: 30,
-    };
+export const target = 38;
 
-    return questions.map((q) => {
-      const shuffledOptions = this._shuffleArray(q.options);
-      const newAnswerIndex = shuffledOptions.indexOf(q.options[q.answer]);
+let nextRequest = 0;
+let warmup;
+async function request(category, amount) {
+  // Open Trivia DB limits requests per IP, including across categories.
+  const delay = nextRequest - Date.now();
+  nextRequest = Math.max(Date.now(), nextRequest) + 5100;
+  if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
 
-      return {
-        id: q.id,
-        category: q.category || this.category, // Use category from JSON or fallback
-        question: q.question,
-        options: shuffledOptions,
-        answer: newAnswerIndex, // Update the answer index to match the shuffled options
-        points: q.points || defaultPoints[q.category || this.category], // Use default points based on category
-        explanation: q.explanation || null,
-      };
+  try {
+    const response = await fetch(
+      `https://opentdb.com/api.php?amount=${amount}&category=${category}&type=multiple&encode=url3986`,
+      { signal: AbortSignal.timeout(4000) }
+    );
+    if (!response.ok) return [];
+    const data = await response.json();
+    if (data.response_code !== 0 || !Array.isArray(data.results)) return [];
+    return data.results.flatMap(row => {
+      try {
+        const fields = [row.question, row.correct_answer, ...row.incorrect_answers];
+        if (fields.length !== 5 || fields.some(x => typeof x !== "string" || !x.trim())) return [];
+        const [question, ...options] = fields.map(x => decodeURIComponent(x).trim());
+        if (!question || options.some(x => !x) || new Set(options).size !== 4) return [];
+        return [{ question, options, answer: 0, difficulty: row.difficulty }];
+      } catch {
+        return [];
+      }
     });
-  }
-
-  getAllQuestions({ shuffle = false } = {}) {
-    return shuffle ? this._shuffleArray([...this.questions]) : [...this.questions];
-  }
-
-  getQuestionById(id) {
-    return this.questions.find((q) => q.id === id) || null;
-  }
-
-  getRandomQuestion() {
-    const pool = this.questions;
-    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-  }
-
-  _shuffleArray(array) {
-    return array
-      .map((val) => ({ val, sort: Math.random() }))
-      .sort((a, b) => a.sort - b.sort)
-      .map(({ val }) => val);
+  } catch {
+    return [];
   }
 }
 
-// Subclasses for each category
-class GeneralQuestions extends QuestionSet {
-  constructor() {
-    super(generalQuestions, "General");
-  }
+export function preloadGeneral() {
+  warmup ??= Date.now() < nextRequest ? Promise.resolve([]) : request(9, 30);
+  return warmup;
 }
 
-class EasyQuestions extends QuestionSet {
-  constructor() {
-    super(easyQuestions, "Easy");
+function tier(local, live, count, limit = count) {
+  const { category, points } = local[0];
+  const seen = new Set();
+  const result = [];
+  for (const row of [...shuffle(live), ...shuffle(local)]) {
+    if (result.length === count) break;
+    if (row.difficulty && result.length >= limit) continue;
+    const id = category + "-" + row.question.toLowerCase().replace(/\s+/g, " ");
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push({ id, category, points, question: row.question,
+      options: shuffle(row.options), correct: row.options[row.answer] });
   }
+  return result;
 }
 
-class ModerateQuestions extends QuestionSet {
-  constructor() {
-    super(moderateQuestions, "Moderate");
-  }
+export function buildDeck(trivia, computers = []) {
+  const byLevel = level => computers.filter(q => q.difficulty === level);
+  return [
+    ...tier(general, trivia, 20),
+    ...tier(easy, byLevel("easy"), 10),
+    ...tier(moderate, byLevel("medium"), 5),
+    ...tier(hard, byLevel("hard"), 3, 1),
+  ];
 }
 
-class HardQuestions extends QuestionSet {
-  constructor() {
-    super(hardQuestions, "Hard");
-  }
+export async function loadDeck(onReady, onTech, signal) {
+  const generalPool = preloadGeneral();
+  const trivia = await generalPool;
+  if (signal.aborted) return;
+  warmup = undefined;
+  onReady(buildDeck(trivia));
+  if (signal.aborted || nextRequest - Date.now() > 5100) return;
+  const computers = await request(18, 40);
+  if (!signal.aborted && computers.length) onTech(buildDeck([], computers).slice(20));
 }
 
-export { GeneralQuestions, EasyQuestions, ModerateQuestions, HardQuestions };
+export function penaltyQuestion(deck) {
+  const used = new Set(deck.map(q => q.id));
+  return tier(hard, [], hard.length).find(q => !used.has(q.id));
+}

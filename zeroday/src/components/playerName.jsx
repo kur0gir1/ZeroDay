@@ -49,7 +49,7 @@ export default function PlayerName() {
           >
             Person who tried to breach our system:
           </label>
-          <input
+          <input maxLength={32}
             type="text"
             id="name"
             placeholder="Enter your name"

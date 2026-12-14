@@ -74,8 +74,8 @@
   {
     "id": 10,
     "category": "Moderate",
-    "question": "Which of these is a valid way to create a new object in JavaScript?",
-    "options": ["let obj = []", "let obj = {}", "let obj = Object()", "All of the above except []"],
+    "question": "Which expression creates an object with no prototype?",
+    "options": ["[]", "{}", "Object()", "Object.create(null)"],
     "answer": 3,
     "points": 20
   },
