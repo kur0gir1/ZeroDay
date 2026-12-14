@@ -63,3 +63,13 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .signal-strip i, [data-effect] *, .signal-header { animation: none !important; }
 }
+
+#root { overflow-wrap: anywhere; }
+.min-h-screen { min-height: 100dvh; }
+.signal-header > * { min-width: 0; }
+@media (max-width: 640px) {
+  .signal-header { padding: .5rem 0; }
+  .signal-header span { font-size: .9rem; }
+  .signal-strip { font-size: .72rem; gap: .5rem; }
+  .signal-strip button { padding: .4rem; }
+}

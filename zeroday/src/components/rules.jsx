@@ -7,7 +7,7 @@ export default function Rules() {
   const navigate = useNavigate();
   return (
     <>
-      <div className="bg-black min-h-screen text-lime-400 font-reno flex flex-col items-center px-6 py-10">
+      <div className="bg-black min-h-screen text-lime-400 font-reno flex flex-col items-center px-3 py-5 sm:px-6 sm:py-10">
         {/* Go Back Button */}
         <div className="self-start mb-6">
           <button
@@ -19,9 +19,9 @@ export default function Rules() {
         </div>
 
         {/* Rules Container */}
-        <div className="w-full max-w-4xl border border-lime-400 rounded-lg p-8 shadow-lg">
+        <div className="w-full max-w-4xl border border-lime-400 rounded-lg p-4 sm:p-8 shadow-lg">
           {/* Header */}
-          <h1 className="text-4xl font-monoska mb-6 glitch text-center">
+          <h1 className="text-2xl sm:text-4xl font-monoska mb-6 glitch text-center">
             ZeroDay Protocol
           </h1>
 

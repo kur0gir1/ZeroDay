@@ -14,12 +14,12 @@ const pageVariants = {
   initial: {
     opacity: 0,
     filter: "blur(8px) contrast(200%) brightness(150%)",
-    x: "-10px",
+    x: 0,
   },
   in: {
     opacity: 1,
-    filter: "blur(0px) contrast(100%) brightness(100%)",
-    x: "10px",
+    filter: "none",
+    x: 0,
     transition: {
       duration: 0.6,
       ease: "easeOut",
@@ -28,7 +28,7 @@ const pageVariants = {
   out: {
     opacity: 0,
     filter: "blur(6px) contrast(200%) brightness(130%)",
-    x: "-10px",
+    x: 0,
     transition: {
       duration: 0.4,
       ease: "easeIn",

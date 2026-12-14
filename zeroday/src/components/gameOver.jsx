@@ -37,9 +37,9 @@ export default function GameOver() {
 
   return (
     <>
-      <div className="bg-black min-h-screen text-lime-400 font-reno flex flex-col justify-center items-center px-6 py-10">
+      <div className="bg-black min-h-screen text-lime-400 font-reno flex flex-col justify-center items-center px-3 py-5 sm:px-6 sm:py-10">
         {/* Game Over Container */}
-        <div className="w-full max-w-4xl border border-lime-400 rounded-lg p-8 shadow-lg flex flex-col justify-center items-center text-center">
+        <div className="w-full max-w-4xl border border-lime-400 rounded-lg p-4 sm:p-8 shadow-lg flex flex-col justify-center items-center text-center">
           <img
             src="/gameOver.png"
             alt="GameOver"
@@ -50,7 +50,7 @@ export default function GameOver() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5 }}
-            className="text-4xl font-monoska mb-6 glitch"
+            className="text-2xl sm:text-4xl font-monoska mb-6 glitch"
           >
             Breach Failed
           </motion.h1>
@@ -63,7 +63,7 @@ export default function GameOver() {
           <p>Better luck next time!</p>
 
           {/* Summary Box */}
-          <div className="bg-black border-2 border-red-500 rounded-lg p-8 shadow-xl max-w-lg w-full mt-6">
+          <div className="bg-black border-2 border-red-500 rounded-lg p-4 sm:p-8 shadow-xl max-w-lg w-full mt-6">
             <h2 className="text-2xl font-monoska text-red-400 mb-4 text-center">
               GAME OVER SUMMARY
             </h2>

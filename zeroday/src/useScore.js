@@ -1,3 +1,4 @@
+import { scores } from "./scores";
 import { useEffect, useState } from "react";
 
 export function useScore({ runId, playerName, points, totalTime }) {
@@ -7,13 +8,8 @@ export function useScore({ runId, playerName, points, totalTime }) {
     let active = true;
     // Defer until React has finished mounting the results screen.
     const timer = setTimeout(() => {
-      fetch("/api/leaderboard", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ runId, playerName, points, totalTime }),
-        signal: AbortSignal.timeout(5000),
-      }).then(response => {
-        if (active) setStatus(response.ok ? "saved" : "failed");
+      scores({ runId, playerName, points, totalTime }).then(() => {
+        if (active) setStatus("saved");
       }).catch(() => {
         if (active) setStatus("failed");
       });

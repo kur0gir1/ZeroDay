@@ -271,7 +271,7 @@ export default function Game() {
           }`}
         >
           <div
-            className="text-2xl font-monoska"
+            className="text-lg sm:text-2xl font-monoska"
           >
             <span className="text-xl mr-2">HACKER:</span>
             <span className="text-lime-300 font-monoska">{playerName}</span>
@@ -327,9 +327,9 @@ export default function Game() {
             <span className="text-xl mr-2">POINTS:</span>
             <span className="text-lime-300">{points}</span>
           </div>
-          <div className="flex items-center ml-4">
+          <div className="flex items-center sm:ml-4">
             <span className="text-xl mr-2 font-monoska">HEALTH:</span>
-            <div className="w-48 bg-black h-6 border border-lime-400">
+            <div className="w-20 sm:w-48 bg-black h-6 border border-lime-400">
               <div
                 className="bg-lime-600 h-full transition-all duration-500"
                 style={{ width: `${health}%` }}
@@ -357,7 +357,7 @@ export default function Game() {
           ref={questionRef}
           tabIndex={-1}
         >
-          <div className="relative p-6 border-2 border-lime-400 min-w-[60vw] max-w-[90vw]" data-effect={effect}>
+          <div className="relative min-w-0 p-3 sm:p-6 border-2 border-lime-400 w-full max-w-4xl" data-effect={effect}>
             {blocked && effect !== "answerDisappear" && (
               <div className="absolute inset-0 z-20 grid place-content-center bg-black/95 text-center p-6">
                 <strong className="text-amber-300 tracking-widest">{running.label.toUpperCase()}</strong>
@@ -375,7 +375,7 @@ export default function Game() {
             {currentQuestion.category === "Hard" &&
             currentQuestion.question.includes("```js") ? (
               <div className="mb-6">
-                <p className="text-2xl font-monoska mb-4">
+                <p className="text-lg sm:text-2xl font-monoska mb-4">
                   {areAnswersGlitched
                     ? scrambleText(
                         currentQuestion.question.split("```js")[0].trim()
@@ -427,7 +427,7 @@ export default function Game() {
               </div>
             ) : (
               <div className="mb-6">
-                <h2 className="text-2xl font-monoska text-lime-400">
+                <h2 className="text-lg sm:text-2xl font-monoska text-lime-400">
                   {areAnswersGlitched ? scrambleText(displayText) : displayText}
                   {isTyping && (
                     <span className="border-r-4 border-lime-400 animate-cursor ml-1">
@@ -463,7 +463,7 @@ export default function Game() {
           </div>
         </div>
         {/* Glitch History Log - moved to bottom right */}
-        <div className="fixed bottom-4 right-4 z-[9999] text-right">
+        <div className="sticky bottom-2 self-end mt-3 z-[9999] text-right">
           <button
             onClick={() => setShowGlitchLog((v) => !v)}
             className="bg-black border border-lime-400 px-2 py-1 rounded text-lime-400 text-xs mb-1"

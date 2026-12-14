@@ -77,3 +77,12 @@ test("hard glitches are distinct, spaced apart and leave time to recover", () =>
     assert.ok(end < 25000);
   }
 });
+
+test("a rate limit stops subsequent requests and keeps the deck playable", async t => {
+  const quiz = await import("./src/data/questions.js?rateLimit");
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response("", { status: 429 }));
+  for (let i = 0; i < 2; i++) {
+    await quiz.loadDeck(deck => assert.equal(deck.length, 38), assert.fail, new AbortController().signal);
+  }
+  assert.equal(fetch.mock.callCount(), 1);
+});

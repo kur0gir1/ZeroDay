@@ -37,8 +37,8 @@ export default function GameComplete() {
 
   return (
     <div className="min-h-screen bg-black text-lime-400 flex flex-col items-center justify-center font-reno">
-      <div className="bg-black border-2 border-lime-400 rounded-lg p-8 shadow-xl max-w-lg w-full">
-        <h1 className="text-4xl font-monoska text-lime-300 mb-4 text-center">
+      <div className="bg-black border-2 border-lime-400 rounded-lg p-4 sm:p-8 shadow-xl max-w-lg w-full">
+        <h1 className="text-2xl sm:text-4xl font-monoska text-lime-300 mb-4 text-center">
           MISSION COMPLETE
         </h1>
         <div className="mb-4 text-center">

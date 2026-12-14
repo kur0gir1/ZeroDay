@@ -16,21 +16,47 @@ export const target = 38;
 
 let nextRequest = 0;
 let warmup;
-async function request(category, amount) {
-  // Open Trivia DB limits requests per IP, including across categories.
-  const delay = nextRequest - Date.now();
-  nextRequest = Math.max(Date.now(), nextRequest) + 5100;
-  if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+const pools = new Map();
 
+function cooldown() {
+  try {
+    return Math.max(nextRequest, Number(localStorage.getItem("zeroday.nextTrivia")) || 0);
+  } catch {
+    return nextRequest;
+  }
+}
+
+function pause(ms) {
+  nextRequest = Date.now() + ms;
+  try { localStorage.setItem("zeroday.nextTrivia", String(nextRequest)); }
+  catch { /* Private storage may be unavailable. */ }
+}
+
+async function request(category, amount) {
+  const cached = pools.get(category);
+  if (cached?.expires > Date.now()) return cached.rows;
+  const delay = cooldown() - Date.now();
+  if (delay > 0) {
+    if (category === 9 || delay > 8500) return cached?.rows ?? [];
+    await new Promise(resolve => setTimeout(resolve, delay));
+    if (cooldown() > Date.now()) return cached?.rows ?? [];
+  }
+  pause(8000);
   try {
     const response = await fetch(
       `https://opentdb.com/api.php?amount=${amount}&category=${category}&type=multiple&encode=url3986`,
       { signal: AbortSignal.timeout(4000) }
     );
-    if (!response.ok) return [];
+    if (response.status === 429) {
+      pause(Math.max(60, Number(response.headers.get("Retry-After")) || 0) * 1000);
+      return cached?.rows ?? [];
+    }
+    pause(8000);
+    if (!response.ok) return cached?.rows ?? [];
     const data = await response.json();
+    if (data.response_code === 5) pause(60000);
     if (data.response_code !== 0 || !Array.isArray(data.results)) return [];
-    return data.results.flatMap(row => {
+    const rows = data.results.flatMap(row => {
       try {
         const fields = [row.question, row.correct_answer, ...row.incorrect_answers];
         if (fields.length !== 5 || fields.some(x => typeof x !== "string" || !x.trim())) return [];
@@ -41,13 +67,15 @@ async function request(category, amount) {
         return [];
       }
     });
+    if (rows.length) pools.set(category, { rows, expires: Date.now() + 300000 });
+    return rows;
   } catch {
-    return [];
+    return cached?.rows ?? [];
   }
 }
 
 export function preloadGeneral() {
-  warmup ??= Date.now() < nextRequest ? Promise.resolve([]) : request(9, 30);
+  warmup ??= request(9, 30);
   return warmup;
 }
 
@@ -83,7 +111,7 @@ export async function loadDeck(onReady, onTech, signal) {
   if (signal.aborted) return;
   warmup = undefined;
   onReady(buildDeck(trivia));
-  if (signal.aborted || nextRequest - Date.now() > 5100) return;
+  if (signal.aborted) return;
   const computers = await request(18, 40);
   if (!signal.aborted && computers.length) onTech(buildDeck([], computers).slice(20));
 }
